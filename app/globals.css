@@ -3424,13 +3424,11 @@ body {
 .reel-scroll {
   position: absolute;
   inset: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-snap-type: y mandatory;
-  scrollbar-width: none;
+  overflow: hidden;
+  touch-action: none;
 }
 .reel-scroll::-webkit-scrollbar { display: none; }
-.reel-strip { position: relative; background: #1b1813; }
+.reel-strip { position: relative; background: #1b1813; transition: transform 0.75s cubic-bezier(0.72, 0, 0.18, 1); will-change: transform; }
 /* sprocket holes run the full length of the strip and travel with it */
 .reel-strip::before,
 .reel-strip::after {
@@ -3451,8 +3449,6 @@ body {
 .reel-frame {
   position: relative;
   height: 100dvh;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
   padding: calc(var(--hud) + 4px) var(--rail) 34px;
   display: flex;
   flex-direction: column;
@@ -3626,7 +3622,6 @@ body {
 .reel-next i { font-style: normal; font-size: 1rem; line-height: 0.9; }
 .reel-next:hover { color: #fff; }
 
-.reel-tail { height: 34dvh; scroll-snap-align: end; display: flex; align-items: center; justify-content: center; font-family: var(--font-bebas), sans-serif; letter-spacing: 0.5em; color: rgba(255, 255, 255, 0.25); }
 
 /* mini-map */
 .reel-map {
@@ -3690,10 +3685,10 @@ body {
 }
 
 /* ---------- the slide between frames ---------- */
-/* a plain slide: the strip glides to the next frame and the frame coming in
-   fades up from dim as it arrives */
-.reel-gate { opacity: 0.5; transition: opacity 0.5s ease; }
-.reel-frame.live .reel-gate { opacity: 1; }
+/* the whole strip slides one frame at a time; the frame leaving shrinks back
+   and dims while the one arriving grows into the gate */
+.reel-gate { opacity: 0.35; transform: scale(0.88); transition: opacity 0.6s ease, transform 0.75s cubic-bezier(0.72, 0, 0.18, 1); }
+.reel-frame.live .reel-gate { opacity: 1; transform: none; }
 /* title and reviews land one after another once the frame is in */
 .reel-titleblock { opacity: 0; transform: translateY(24px); transition: opacity 0.45s ease 0.18s, transform 0.6s var(--ease-out) 0.18s; }
 .reel-frame.live .reel-titleblock { opacity: 1; transform: none; }
@@ -3708,7 +3703,9 @@ body {
 .reel-frame.live .reel-mine, .reel-frame.live .reel-pick { opacity: 1; transition-delay: 0.7s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .reel-gate { opacity: 1; transition: none; }
+  .reel-strip { transition-duration: 0.35s; }
+  .reel-gate { opacity: 1; transform: none; transition: none; }
   .reel-titleblock, .reel-reviews li, .reel-pips i, .reel-mine, .reel-pick { opacity: 1; transform: none; transition: none; }
   .reel-reviews li.empty { opacity: 0.5; }
 }
+.reel-card { touch-action: pan-y; }
