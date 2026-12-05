@@ -3340,3 +3340,27 @@ body {
   .rk-cell, .rk-avg { width: 2.5rem; }
   .rk-hint { display: none; }
 }
+
+/* quick rate: a 1–10 strip on every row of the rankings list */
+.rk-next {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(255, 255, 255, 0.25);
+}
+.rk-next:hover { color: #fff; }
+.qr-list { gap: 4px; }
+.qr-row { display: flex; align-items: center; gap: 0.9rem; padding: 0.35rem 0.6rem; border-radius: 10px; }
+.qr-row.rated { background: rgba(255, 255, 255, 0.03); }
+.qr-title { text-align: left; cursor: pointer; }
+.qr-title:hover .rk-name { text-decoration: underline; text-underline-offset: 3px; }
+.qr-strip { flex: 0 0 min(410px, 55%); }
+.qr-strip button { height: 34px; }
+.qr-strip button.picked { transform: none; }
+@media (max-width: 640px) {
+  .qr-row { flex-direction: column; align-items: stretch; gap: 0.35rem; padding: 0.5rem 0.2rem; }
+  .qr-strip { flex: none; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+  .qr-strip button { height: 38px; border-radius: 7px; font-size: 0.85rem; }
+}

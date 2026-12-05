@@ -328,6 +328,8 @@ export default function TrackerApp() {
           raters={score.raters}
           rater={score.rater}
           watched={watched}
+          pickRater={score.pickRater}
+          setScore={(id, v) => void score.setScore(id, v)?.then(refreshRatings)}
           onSelect={setSelected}
           onClose={() => setRankings(false)}
         />

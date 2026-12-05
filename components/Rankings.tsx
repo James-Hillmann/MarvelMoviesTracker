@@ -13,13 +13,17 @@ interface Props {
   raters: Rater[];
   rater: Rater | undefined;
   watched: WatchedMap;
+  pickRater: (id: string) => void;
+  setScore: (id: string, score: number | null) => void;
   onSelect: (entry: Entry) => void;
   onClose: () => void;
 }
 
 /** This profile's ranked list: every title by average score, with each person's number beside it. */
-export default function Rankings({ entries, scores, takes, raters, rater, watched, onSelect, onClose }: Props) {
+export default function Rankings({ entries, scores, takes, raters, rater, watched, pickRater, setScore, onSelect, onClose }: Props) {
   // "crew" = average; otherwise one person's own ranking
+  // "rate" = the whole list in watch order with a 1–10 strip on every row
+  const [mode, setMode] = useState<"ranked" | "rate">("ranked");
   const [by, setBy] = useState<string>(raters.length > 1 ? "crew" : raters[0]?.id ?? "crew");
 
   useEffect(() => {
@@ -93,18 +97,79 @@ export default function Rankings({ entries, scores, takes, raters, rater, watche
         </div>
 
         <div className="rk-bar">
-          {next ? (
-            <button className="btn-primary rk-start" onClick={() => onSelect(next)}>
-              ★ {myCount ? "Keep rating" : "Start rating"}
-              <span className="rk-start-sub">{displayTitle(next)}</span>
+          <div className="score-seg" role="group" aria-label="View">
+            <button className={mode === "ranked" ? "active" : ""} aria-pressed={mode === "ranked"} onClick={() => setMode("ranked")}>
+              Ranked
             </button>
-          ) : (
-            <span className="rk-done">✓ {rater?.label} has rated everything</span>
+            <button className={mode === "rate" ? "active" : ""} aria-pressed={mode === "rate"} onClick={() => setMode("rate")}>
+              ★ Quick rate
+            </button>
+          </div>
+          {mode === "rate" && raters.length > 1 && (
+            <div className="score-who">
+              <span className="score-who-lbl">{rater ? "Rating as" : "Who's rating?"}</span>
+              <div className="score-seg" role="group" aria-label="Who is rating">
+                {raters.map((r) => (
+                  <button key={r.id} className={r.id === rater?.id ? "active" : ""} style={{ "--aura": r.color } as React.CSSProperties} aria-pressed={r.id === rater?.id} onClick={() => pickRater(r.id)}>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
-          <span className="rk-hint">Open a movie, score it 1–10, then use ‹ › to move to the next one.</span>
+          {mode === "ranked" &&
+            (next ? (
+              <button className="rk-next" onClick={() => onSelect(next)}>
+                Next to rate: {displayTitle(next)} ›
+              </button>
+            ) : (
+              <span className="rk-done">✓ {rater?.label} has rated everything</span>
+            ))}
+          {mode === "rate" && rater && (
+            <span className="rk-hint">
+              {myCount}/{entries.length} rated · tap a title for comments
+            </span>
+          )}
         </div>
 
         <div className="wr-body">
+          {mode === "rate" ? (
+            rater ? (
+              <ul className="rk-list qr-list" style={{ "--aura": rater.color } as React.CSSProperties}>
+                {entries.map((e) => {
+                  const mine = scores[rater.id]?.[e.id];
+                  return (
+                    <li key={e.id} className={`qr-row ${mine ? "rated" : ""}`}>
+                      <button className="rk-title qr-title" style={{ "--aura": e.wm.aura } as React.CSSProperties} onClick={() => onSelect(e)}>
+                        <span className="rk-name">{displayTitle(e)}</span>
+                        <span className="rk-meta">
+                          {e.year}
+                          {watched[e.id] ? " · watched" : ""}
+                        </span>
+                      </button>
+                      <div className="score-row qr-strip" role="radiogroup" aria-label={`${rater.label}'s score for ${displayTitle(e)}`}>
+                        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                          <button
+                            key={n}
+                            role="radio"
+                            aria-checked={mine === n}
+                            aria-label={`${n} out of 10`}
+                            className={`${mine === n ? "picked" : ""} ${n <= (mine ?? 0) ? "lit" : ""}`}
+                            onClick={() => setScore(e.id, mine === n ? null : n)}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="wr-empty big">Pick who&apos;s rating above, then tap a number on each movie.</p>
+            )
+          ) : (
+            <>
           <div className="rk-head" aria-hidden="true">
             <span className="rk-rank">#</span>
             <span className="rk-title" />
@@ -118,12 +183,14 @@ export default function Rankings({ entries, scores, takes, raters, rater, watche
             </button>}
           </div>
 
-          {ranked.length ? <ol className="rk-list">{ranked.map((r, i) => row(r, i + 1))}</ol> : <p className="wr-empty big">Nothing rated yet. Hit Start rating and work your way through.</p>}
+          {ranked.length ? <ol className="rk-list">{ranked.map((r, i) => row(r, i + 1))}</ol> : <p className="wr-empty big">Nothing rated yet. Switch to Quick rate and work your way down the list.</p>}
 
           {unranked.length > 0 && (
             <>
               <h3 className="wr-h3 rk-unranked">Not rated yet</h3>
               <ul className="rk-list dim">{unranked.map((r) => row(r, null))}</ul>
+            </>
+          )}
             </>
           )}
         </div>
