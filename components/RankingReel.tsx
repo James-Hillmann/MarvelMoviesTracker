@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { average, formatScore, MAX_TAKE_LENGTH, Rater, ScoreBoard, scoreColor, scoresFor, TakeBoard } from "@/lib/raters";
 import { WatchedMap } from "@/lib/stats";
-import { displayTitle, Entry } from "@/lib/timeline";
+import { RUNTIMES } from "@/lib/runtimes";
+import { displayTitle, Entry, PHASE_BOSSES, PHASE_LABELS } from "@/lib/timeline";
 import { ArtMap, backdropSrcSet, posterAt } from "@/lib/useArtwork";
 import Wordmark from "./Wordmark";
 
@@ -36,6 +37,45 @@ const VERDICTS: [number, string][] = [
   [3, "Rough"],
   [0, "Snap it away"],
 ];
+/** public TMDB score (0–10) per title, fetched once when its frame first comes up */
+const worldCache = new Map<string, number | null>();
+function useWorldScore(id: string, enabled: boolean): number | null {
+  const [score, setScore] = useState<number | null>(worldCache.get(id) ?? null);
+  useEffect(() => {
+    if (!enabled || worldCache.has(id)) return;
+    let cancelled = false;
+    fetch(`/api/title/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { score?: number; votes?: number } | null) => {
+        const v = d?.score && d.votes ? d.score : null;
+        worldCache.set(id, v);
+        if (!cancelled) setScore(v);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id, enabled]);
+  return score;
+}
+
+/** where the title sits in the saga, e.g. "PHASE TWO · ULTRON" */
+function chapterLine(e: Entry): string {
+  if (e.phase === undefined) return e.type === "netflix" ? "DEFENDERS SAGA · NETFLIX" : "DISNEY+ SERIES";
+  const phase = PHASE_LABELS[e.phase]?.split("—")[0].trim() ?? `Phase ${e.phase}`;
+  const boss = PHASE_BOSSES[e.phase]?.name;
+  return (boss ? `${phase} · vs ${boss}` : phase).toUpperCase();
+}
+
+function watchLine(e: Entry, watchedAt: number | undefined): string {
+  const mins = e.type === "movie" ? RUNTIMES[e.id] : undefined;
+  const run = mins ? `${Math.floor(mins / 60)}H ${String(mins % 60).padStart(2, "0")}M` : null;
+  const when = watchedAt
+    ? `WATCHED ${new Date(watchedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }).toUpperCase()}`
+    : "NOT WATCHED YET";
+  return run ? `${when} · ${run}` : when;
+}
+
 const verdictFor = (avg: number) => VERDICTS.find(([min]) => avg >= min)?.[1] ?? "";
 
 /**
@@ -218,7 +258,7 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
               takes={takes}
               raters={raters}
               rater={rater}
-              watched={Boolean(watched[e.id])}
+              watchedAt={watched[e.id]}
               setScore={setScore}
               setTake={setTake}
               onNext={i < frames.length - 1 ? () => goTo(i + 1) : undefined}
@@ -260,7 +300,7 @@ function Frame({
   takes,
   raters,
   rater,
-  watched,
+  watchedAt,
   setScore,
   setTake,
   onNext,
@@ -275,7 +315,8 @@ function Frame({
   takes: TakeBoard;
   raters: Rater[];
   rater: Rater | undefined;
-  watched: boolean;
+  /** when it was checked off, if it has been */
+  watchedAt: number | undefined;
   setScore: (id: string, score: number | null) => void;
   setTake: (id: string, text: string) => void;
   onNext?: () => void;
@@ -290,6 +331,9 @@ function Frame({
   const dirty = draft.trim() !== myTake;
   const spread = all.length > 1 ? Math.max(...all.map((s) => s.score)) - Math.min(...all.map((s) => s.score)) : 0;
   const poster = posterAt(art?.poster, "w500");
+  const watched = Boolean(watchedAt);
+  const world = useWorldScore(entry.id, near);
+  const gap = avg !== null && world !== null ? avg - world : null;
 
   return (
     <section
@@ -300,8 +344,8 @@ function Frame({
     >
       <div className="reel-edge top" aria-hidden="true">
         <span>▸ {String(index + 1).padStart(2, "0")}A</span>
-        <span>DOOMSDAY SAFETY FILM</span>
-        <span>{entry.year}</span>
+        <span>{chapterLine(entry)}</span>
+        <span className={watched ? "ok" : ""}>{watchLine(entry, watchedAt)}</span>
       </div>
 
       <div className="reel-gate">
@@ -421,6 +465,11 @@ function Frame({
 
       <div className="reel-edge bottom" aria-hidden="true">
         <span>{displayTitle(entry).toUpperCase()}</span>
+        <span>
+          {avg !== null ? `YOU ${avg.toFixed(1)}` : "YOU –"}
+          {world !== null ? ` · WORLD ${world.toFixed(1)}` : ""}
+          {gap !== null && Math.abs(gap) >= 1.5 ? <b className="hot"> · HOT TAKE {gap > 0 ? "▲" : "▼"}{Math.abs(gap).toFixed(1)}</b> : null}
+        </span>
         <span>{String(index + 1).padStart(2, "0")} ◂</span>
       </div>
     </section>
