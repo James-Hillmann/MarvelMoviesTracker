@@ -1,0 +1,394 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { average, formatScore, MAX_TAKE_LENGTH, Rater, ScoreBoard, scoreColor, scoresFor, TakeBoard } from "@/lib/raters";
+import { WatchedMap } from "@/lib/stats";
+import { displayTitle, Entry } from "@/lib/timeline";
+import { ArtMap, backdropSrcSet, posterAt } from "@/lib/useArtwork";
+import Wordmark from "./Wordmark";
+
+interface Props {
+  /** every title that can be rated, in the board's current order */
+  entries: Entry[];
+  art: ArtMap;
+  scores: ScoreBoard;
+  takes: TakeBoard;
+  raters: Rater[];
+  rater: Rater | undefined;
+  watched: WatchedMap;
+  pickRater: (id: string) => void;
+  setScore: (id: string, score: number | null) => void;
+  setTake: (id: string, text: string) => void;
+  /** the plain table + quick-rate view, for when you just want to get it done */
+  onOpenList: () => void;
+  onClose: () => void;
+}
+
+type Order = "ranked" | "watch";
+
+const VERDICTS: [number, string][] = [
+  [9.5, "Masterpiece"],
+  [8.5, "All-timer"],
+  [7.5, "Certified banger"],
+  [6.5, "Solid"],
+  [5.5, "Fine, I guess"],
+  [4.5, "Mid"],
+  [3, "Rough"],
+  [0, "Snap it away"],
+];
+const verdictFor = (avg: number) => VERDICTS.find(([min]) => avg >= min)?.[1] ?? "";
+
+/**
+ * Rankings as a strip of film: one full-screen frame per title, scrolled
+ * (and snapped) top to bottom. Each frame carries the crew's score, each
+ * person's review, and the controls to add your own.
+ */
+export default function RankingReel({ entries, art, scores, takes, raters, rater, watched, pickRater, setScore, setTake, onOpenList, onClose }: Props) {
+  const [order, setOrder] = useState<Order>("ranked");
+  const scroller = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+
+  // The ranked order is frozen when you open the reel or flip the switch, so
+  // a frame doesn't fly off to a new position the moment you score it.
+  const sortKey = useRef(0);
+  const [, bump] = useState(0);
+  const frozen = useRef<{ key: string; ids: string[]; ranked: number } | null>(null);
+  const cacheKey = `${order}:${sortKey.current}:${entries.map((e) => e.id).join(",")}`;
+  if (frozen.current?.key !== cacheKey) {
+    let list = entries;
+    let rankedCount = 0;
+    if (order === "ranked") {
+      const avg = (e: Entry) => average(scoresFor(scores, e.id, raters));
+      const ranked = entries.filter((e) => avg(e) !== null).sort((a, b) => (avg(b) as number) - (avg(a) as number) || a.year - b.year);
+      list = [...ranked, ...entries.filter((e) => avg(e) === null)];
+      rankedCount = ranked.length;
+    }
+    frozen.current = { key: cacheKey, ids: list.map((e) => e.id), ranked: rankedCount };
+  }
+  const frames = useMemo(
+    () => frozen.current!.ids.map((id) => entries.find((e) => e.id === id)).filter((e): e is Entry => Boolean(e)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cacheKey],
+  );
+
+  const goTo = useCallback((i: number, smooth = true) => {
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-frame="${i}"]`);
+    el?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  }, []);
+
+  const reorder = (next: Order) => {
+    sortKey.current += 1;
+    setOrder(next);
+    bump((n) => n + 1);
+    setActive(0);
+    scroller.current?.scrollTo({ top: 0 });
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return onClose();
+      if ((e.target as HTMLElement | null)?.closest("textarea, input")) return;
+      if (e.key === "ArrowDown" || e.key === "j" || e.key === "PageDown") {
+        e.preventDefault();
+        goTo(Math.min(frames.length - 1, active + 1));
+      }
+      if (e.key === "ArrowUp" || e.key === "k" || e.key === "PageUp") {
+        e.preventDefault();
+        goTo(Math.max(0, active - 1));
+      }
+      // number keys score the frame you're on: 1–9, and 0 for a ten
+      if (rater && /^[0-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const frame = frames[active];
+        if (frame) setScore(frame.id, e.key === "0" ? 10 : Number(e.key));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [onClose, goTo, active, frames, rater, setScore]);
+
+  // whichever frame fills the gate is the live one
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root) return;
+    const io = new IntersectionObserver(
+      (hits) => {
+        for (const h of hits) if (h.isIntersecting) setActive(Number((h.target as HTMLElement).dataset.frame));
+      },
+      { root, threshold: 0.55 },
+    );
+    root.querySelectorAll("[data-frame]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [frames]);
+
+  // titles scored since the order was frozen wait for the next sort to get a number
+  const rankOf = (i: number) => (i < frozen.current!.ranked ? i + 1 : null);
+  const myCount = rater ? entries.filter((e) => scores[rater.id]?.[e.id]).length : 0;
+
+  return (
+    <div className="reel" role="dialog" aria-modal="true" aria-label="Rankings" style={{ "--aura": frames[active]?.wm.aura ?? "#ffd82a" } as React.CSSProperties}>
+      <header className="reel-hud">
+        <div className="reel-brand">
+          <span className="reel-rec" aria-hidden="true" />
+          <span className="reel-brand-name">Rankings</span>
+          <span className="reel-counter" aria-live="polite">
+            <b>{String(active + 1).padStart(2, "0")}</b>/{String(frames.length).padStart(2, "0")}
+          </span>
+        </div>
+
+        <div className="reel-controls">
+          <div className="reel-seg" role="group" aria-label="Order">
+            <button className={order === "ranked" ? "on" : ""} aria-pressed={order === "ranked"} onClick={() => reorder("ranked")}>
+              Ranked
+            </button>
+            <button className={order === "watch" ? "on" : ""} aria-pressed={order === "watch"} onClick={() => reorder("watch")}>
+              Watch order
+            </button>
+          </div>
+          {raters.length > 1 && (
+            <div className="reel-seg who" role="group" aria-label="Who is rating">
+              {raters.map((r) => (
+                <button key={r.id} className={r.id === rater?.id ? "on" : ""} style={{ "--aura": r.color } as React.CSSProperties} aria-pressed={r.id === rater?.id} onClick={() => pickRater(r.id)}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="reel-btn" onClick={onOpenList} title="Plain list with quick rate">
+            ☰ <span>List</span>
+          </button>
+          <button className="reel-btn close" onClick={onClose} aria-label="Close rankings">
+            ✕
+          </button>
+        </div>
+      </header>
+
+      <div className="reel-scroll" ref={scroller}>
+        <div className="reel-strip">
+          {frames.map((e, i) => (
+            <Frame
+              key={e.id}
+              entry={e}
+              index={i}
+              live={i === active}
+              near={Math.abs(i - active) <= 1}
+              rank={rankOf(i)}
+              art={art[e.id]}
+              scores={scores}
+              takes={takes}
+              raters={raters}
+              rater={rater}
+              watched={Boolean(watched[e.id])}
+              setScore={setScore}
+              setTake={setTake}
+              onNext={i < frames.length - 1 ? () => goTo(i + 1) : undefined}
+            />
+          ))}
+          <div className="reel-tail" aria-hidden="true">
+            <span>END OF REEL</span>
+          </div>
+        </div>
+      </div>
+
+      {/* the reel at a glance: one tick per frame, lit where someone has scored */}
+      <nav className="reel-map" aria-label="Jump to a title">
+        {frames.map((e, i) => (
+          <button
+            key={e.id}
+            className={`${i === active ? "here" : ""} ${scoresFor(scores, e.id, raters).length ? "scored" : ""}`}
+            style={{ "--aura": e.wm.aura } as React.CSSProperties}
+            onClick={() => goTo(i)}
+            aria-label={displayTitle(e)}
+            title={displayTitle(e)}
+          />
+        ))}
+      </nav>
+
+      <footer className="reel-foot">
+        <span>{rater ? `${rater.label} · ${myCount}/${entries.length} rated` : "Pick who's rating"}</span>
+        <span className="reel-keys">↑ ↓ move · 1–9, 0 = score · esc close</span>
+      </footer>
+    </div>
+  );
+}
+
+function Frame({
+  entry,
+  index,
+  live,
+  near,
+  rank,
+  art,
+  scores,
+  takes,
+  raters,
+  rater,
+  watched,
+  setScore,
+  setTake,
+  onNext,
+}: {
+  entry: Entry;
+  index: number;
+  live: boolean;
+  near: boolean;
+  rank: number | null;
+  art: ArtMap[string] | undefined;
+  scores: ScoreBoard;
+  takes: TakeBoard;
+  raters: Rater[];
+  rater: Rater | undefined;
+  watched: boolean;
+  setScore: (id: string, score: number | null) => void;
+  setTake: (id: string, text: string) => void;
+  onNext?: () => void;
+}) {
+  const all = scoresFor(scores, entry.id, raters);
+  const avg = average(all);
+  const mine = rater ? scores[rater.id]?.[entry.id] : undefined;
+  const myTake = rater ? takes[entry.id]?.[rater.id]?.text ?? "" : "";
+  const [hover, setHover] = useState<number | null>(null);
+  const [draft, setDraft] = useState(myTake);
+  useEffect(() => setDraft(myTake), [rater?.id, myTake]);
+  const dirty = draft.trim() !== myTake;
+  const spread = all.length > 1 ? Math.max(...all.map((s) => s.score)) - Math.min(...all.map((s) => s.score)) : 0;
+  const poster = posterAt(art?.poster, "w500");
+
+  return (
+    <section
+      className={`reel-frame ${live ? "live" : ""} ${rank && rank <= 3 ? `podium p${rank}` : ""}`}
+      data-frame={index}
+      style={{ "--aura": entry.wm.aura } as React.CSSProperties}
+      aria-label={displayTitle(entry)}
+    >
+      <div className="reel-edge top" aria-hidden="true">
+        <span>▸ {String(index + 1).padStart(2, "0")}A</span>
+        <span>DOOMSDAY SAFETY FILM</span>
+        <span>{entry.year}</span>
+      </div>
+
+      <div className="reel-gate">
+        {/* only the frames around the gate carry their backdrop */}
+        {near && art?.backdrop ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="reel-bg" src={art.backdrop} srcSet={backdropSrcSet(art.backdrop)} sizes="100vw" alt="" loading="lazy" decoding="async" />
+        ) : (
+          <div className="reel-bg fallback" style={{ backgroundImage: entry.wm.gradient }} />
+        )}
+        <div className="reel-shade" />
+
+        <div className="reel-body">
+          <div className="reel-left">
+            <div className={`reel-rank ${rank ? "" : "none"}`}>
+              <span className="reel-rank-hash">{rank ? "#" : ""}</span>
+              {rank ?? (avg !== null ? "NEW" : "??")}
+            </div>
+            {poster && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="reel-poster" src={poster} alt="" loading="lazy" decoding="async" />
+            )}
+            <div className="reel-titleblock">
+              {entry.sub && <div className="sub-label">{entry.sub}</div>}
+              <Wordmark entry={entry} base={2.6} />
+              <div className="reel-meta">
+                <span>{entry.year}</span>
+                {entry.phase ? <span>Phase {entry.phase}</span> : <span>Series</span>}
+                <span className={watched ? "seen" : ""}>{watched ? "✓ Watched" : "Not watched yet"}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="reel-card">
+            <div className="reel-score" style={{ "--score": avg !== null ? scoreColor(avg) : "rgba(255,255,255,0.3)" } as React.CSSProperties}>
+              <div className="reel-score-n">{avg !== null ? formatScore(Math.round(avg * 10) / 10) : "–"}</div>
+              <div className="reel-score-side">
+                <span className="reel-score-of">/ 10</span>
+                <span className="reel-verdict">{avg !== null ? verdictFor(avg) : "Unrated"}</span>
+                {spread >= 3 && <span className="reel-beef">⚔ Split decision · {spread} apart</span>}
+              </div>
+            </div>
+
+            <ul className="reel-reviews">
+              {raters.map((r) => {
+                const s = scores[r.id]?.[entry.id];
+                const t = takes[entry.id]?.[r.id];
+                return (
+                  <li key={r.id} className={s || t ? "" : "empty"} style={{ "--aura": r.color } as React.CSSProperties}>
+                    <div className="reel-review-head">
+                      <span className="reel-review-name">{r.label}</span>
+                      <span className="reel-pips" aria-hidden="true">
+                        {Array.from({ length: 10 }, (_, k) => (
+                          <i key={k} className={s && k < s ? "on" : ""} />
+                        ))}
+                      </span>
+                      <span className="reel-review-n">{s ?? "–"}</span>
+                    </div>
+                    {t ? <p>“{t.text}”</p> : <p className="quiet">{s ? "No comment." : "Hasn't rated this one."}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+
+            {rater ? (
+              <div className="reel-mine" style={{ "--aura": rater.color } as React.CSSProperties}>
+                <div className="reel-mine-lbl">{rater.label}&apos;s call</div>
+                <div className="reel-dial" role="radiogroup" aria-label={`${rater.label}'s score out of 10`} onMouseLeave={() => setHover(null)}>
+                  {Array.from({ length: 10 }, (_, k) => k + 1).map((n) => (
+                    <button
+                      key={n}
+                      role="radio"
+                      aria-checked={mine === n}
+                      aria-label={`${n} out of 10`}
+                      tabIndex={live ? 0 : -1}
+                      className={`${mine === n ? "picked" : ""} ${n <= (hover ?? mine ?? 0) ? "lit" : ""}`}
+                      onMouseEnter={() => setHover(n)}
+                      onClick={() => setScore(entry.id, mine === n ? null : n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                <form
+                  className="reel-take"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    if (dirty) setTake(entry.id, draft);
+                  }}
+                >
+                  <input
+                    value={draft}
+                    maxLength={MAX_TAKE_LENGTH}
+                    tabIndex={live ? 0 : -1}
+                    placeholder="Say something about it…"
+                    aria-label="Your comment"
+                    onChange={(ev) => setDraft(ev.target.value)}
+                  />
+                  <button type="submit" disabled={!dirty} tabIndex={live ? 0 : -1}>
+                    {myTake && !draft.trim() ? "Delete" : myTake ? "Update" : "Post"}
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <p className="reel-pick">Pick who&apos;s rating at the top to score this one.</p>
+            )}
+          </div>
+        </div>
+
+        {onNext && (
+          <button className="reel-next" onClick={onNext} tabIndex={live ? 0 : -1} aria-label="Next title">
+            <span>Next frame</span>
+            <i aria-hidden="true">▾</i>
+          </button>
+        )}
+      </div>
+
+      <div className="reel-edge bottom" aria-hidden="true">
+        <span>{displayTitle(entry).toUpperCase()}</span>
+        <span>{String(index + 1).padStart(2, "0")} ◂</span>
+      </div>
+    </section>
+  );
+}

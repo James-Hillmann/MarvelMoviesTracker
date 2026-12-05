@@ -16,6 +16,7 @@ import Hero from "./Hero";
 import Premiere from "./Premiere";
 import ProfilePicker from "./ProfilePicker";
 import ProgressHeader from "./ProgressHeader";
+import RankingReel from "./RankingReel";
 import Rankings from "./Rankings";
 import SagaBackground from "./SagaBackground";
 import WarRoom, { WarRoomTab } from "./WarRoom";
@@ -39,7 +40,7 @@ export default function TrackerApp() {
   const { watched, loaded, toggle } = useProgress(profile?.id ?? null);
   const { ratings, loaded: ratingsLoaded, refresh: refreshRatings } = useRatings(profile?.id ?? null);
   const score = useScores(profile?.id ?? null);
-  const [rankings, setRankings] = useState(false);
+  const [rankings, setRankings] = useState<"reel" | "list" | null>(null);
   const [warRoom, setWarRoom] = useState<WarRoomTab | null>(null);
   const art = useArtwork();
   const [orderMode, setOrderModeState] = useState<"release" | "chrono">("release");
@@ -201,7 +202,7 @@ export default function TrackerApp() {
         onShowShowsChange={setShowShows}
         profile={profile}
         onOpenWarRoom={() => setWarRoom("intel")}
-        onOpenRankings={() => setRankings(true)}
+        onOpenRankings={() => setRankings("reel")}
         onSwitchProfile={() => {
           localStorage.removeItem(PROFILE_STORAGE_KEY);
           setProfileId("");
@@ -320,7 +321,24 @@ export default function TrackerApp() {
         />
       )}
 
-      {rankings && !selected && (
+      {rankings === "reel" && !selected && (
+        <RankingReel
+          entries={rateable}
+          art={art}
+          scores={score.scores}
+          takes={score.takes}
+          raters={score.raters}
+          rater={score.rater}
+          watched={watched}
+          pickRater={score.pickRater}
+          setScore={(id, v) => void score.setScore(id, v)?.then(refreshRatings)}
+          setTake={score.setTake}
+          onOpenList={() => setRankings("list")}
+          onClose={() => setRankings(null)}
+        />
+      )}
+
+      {rankings === "list" && !selected && (
         <Rankings
           entries={rateable}
           scores={score.scores}
@@ -331,7 +349,7 @@ export default function TrackerApp() {
           pickRater={score.pickRater}
           setScore={(id, v) => void score.setScore(id, v)?.then(refreshRatings)}
           onSelect={setSelected}
-          onClose={() => setRankings(false)}
+          onClose={() => setRankings("reel")}
         />
       )}
 
