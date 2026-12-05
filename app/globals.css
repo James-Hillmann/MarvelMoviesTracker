@@ -3679,10 +3679,6 @@ body {
   .reel-shade { background: linear-gradient(0deg, rgba(5, 5, 6, 0.97) 0%, rgba(5, 5, 6, 0.6) 60%, rgba(5, 5, 6, 0.35) 100%); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reel, .reel-frame.live .reel-score-n { animation: none; }
-  .reel-rank, .reel-poster, .reel-card, .reel-bg { transition: none; }
-}
 
 /* ---------- the slide between frames ---------- */
 /* the whole strip slides one frame at a time; the frame leaving shrinks back
@@ -3702,10 +3698,14 @@ body {
 .reel-mine, .reel-pick { opacity: 0; transition: opacity 0.4s ease; }
 .reel-frame.live .reel-mine, .reel-frame.live .reel-pick { opacity: 1; transition-delay: 0.7s; }
 
+/* The site-wide reduced-motion rule zeroes every transition. The reel is the
+   exception: moving between frames is the whole point of the screen and is
+   asked for by name, so its slide keeps its timing even when the device asks
+   for less motion. */
 @media (prefers-reduced-motion: reduce) {
-  .reel-strip { transition-duration: 0.35s; }
-  .reel-gate { opacity: 1; transform: none; transition: none; }
-  .reel-titleblock, .reel-reviews li, .reel-pips i, .reel-mine, .reel-pick { opacity: 1; transform: none; transition: none; }
-  .reel-reviews li.empty { opacity: 0.5; }
+  .reel .reel-strip, .reel .reel-gate { transition-duration: 0.75s !important; }
+  .reel .reel-rank, .reel .reel-poster, .reel .reel-card, .reel .reel-bg, .reel .reel-titleblock, .reel .reel-reviews li, .reel .reel-mine, .reel .reel-pick { transition-duration: 0.5s !important; }
+  .reel .reel-pips i { transition-duration: 0.25s !important; }
+  .reel, .reel .reel-frame.live .reel-score-n { animation-duration: 0.45s !important; }
 }
 .reel-card { touch-action: pan-y; }
