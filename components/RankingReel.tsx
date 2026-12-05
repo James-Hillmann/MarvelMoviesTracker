@@ -71,17 +71,17 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
     [cacheKey],
   );
 
-  const goTo = useCallback((i: number, smooth = true) => {
-    const el = scroller.current?.querySelector<HTMLElement>(`[data-frame="${i}"]`);
-    el?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
-  }, []);
+  // The strip is moved by a transform, one frame per step, rather than by
+  // native scrolling: the slide then always plays, at the same speed, whatever
+  // the browser's own scroll settings are.
+  const count = useRef(0);
+  const goTo = useCallback((i: number) => setActive(Math.max(0, Math.min(count.current - 1, i))), []);
 
   const reorder = (next: Order) => {
     sortKey.current += 1;
     setOrder(next);
     bump((n) => n + 1);
     setActive(0);
-    scroller.current?.scrollTo({ top: 0 });
   };
 
   useEffect(() => {
@@ -110,19 +110,56 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
     };
   }, [onClose, goTo, active, frames, rater, setScore]);
 
-  // whichever frame fills the gate is the live one
+  count.current = frames.length;
+
+  // one wheel flick or swipe = one frame, then wait for the slide to finish
   useEffect(() => {
     const root = scroller.current;
     if (!root) return;
-    const io = new IntersectionObserver(
-      (hits) => {
-        for (const h of hits) if (h.isIntersecting) setActive(Number((h.target as HTMLElement).dataset.frame));
-      },
-      { root, threshold: 0.55 },
-    );
-    root.querySelectorAll("[data-frame]").forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [frames]);
+    let lockedUntil = 0;
+    const step = (dir: 1 | -1) => {
+      const now = performance.now();
+      if (now < lockedUntil) return;
+      lockedUntil = now + 850;
+      setActive((a) => Math.max(0, Math.min(count.current - 1, a + dir)));
+    };
+    // a scorecard taller than its frame scrolls itself first
+    const cardCanScroll = (target: EventTarget | null, dir: 1 | -1) => {
+      const card = (target as HTMLElement | null)?.closest?.(".reel-card");
+      if (!card || card.scrollHeight <= card.clientHeight + 1) return false;
+      return dir > 0 ? card.scrollTop + card.clientHeight < card.scrollHeight - 1 : card.scrollTop > 0;
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 8) return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      if (cardCanScroll(e.target, dir)) return;
+      e.preventDefault();
+      step(dir);
+    };
+    let startY: number | null = null;
+    let startTarget: EventTarget | null = null;
+    const onTouchStart = (e: TouchEvent) => {
+      startY = e.touches[0].clientY;
+      startTarget = e.target;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (startY === null) return;
+      const dy = startY - e.changedTouches[0].clientY;
+      startY = null;
+      if (Math.abs(dy) < 45) return;
+      const dir = dy > 0 ? 1 : -1;
+      if (cardCanScroll(startTarget, dir)) return;
+      step(dir);
+    };
+    root.addEventListener("wheel", onWheel, { passive: false });
+    root.addEventListener("touchstart", onTouchStart, { passive: true });
+    root.addEventListener("touchend", onTouchEnd, { passive: true });
+    return () => {
+      root.removeEventListener("wheel", onWheel);
+      root.removeEventListener("touchstart", onTouchStart);
+      root.removeEventListener("touchend", onTouchEnd);
+    };
+  }, []);
 
   // titles scored since the order was frozen wait for the next sort to get a number
   const rankOf = (i: number) => (i < frozen.current!.ranked ? i + 1 : null);
@@ -167,7 +204,7 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
       </header>
 
       <div className="reel-scroll" ref={scroller}>
-        <div className="reel-strip">
+        <div className="reel-strip" style={{ transform: `translate3d(0, ${-active * 100}dvh, 0)` }}>
           {frames.map((e, i) => (
             <Frame
               key={e.id}
@@ -187,9 +224,6 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
               onNext={i < frames.length - 1 ? () => goTo(i + 1) : undefined}
             />
           ))}
-          <div className="reel-tail" aria-hidden="true">
-            <span>END OF REEL</span>
-          </div>
         </div>
       </div>
 
