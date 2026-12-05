@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Entry } from "@/lib/timeline";
 import { TitleInfo } from "@/lib/tmdb";
 import { watchTogetherUrl } from "@/lib/watchTogether";
-import StarRating from "./StarRating";
+import ScorePanel, { ScoreProps } from "./ScorePanel";
 import Wordmark from "./Wordmark";
 
 interface Props {
@@ -13,9 +13,11 @@ interface Props {
   watched: boolean;
   /** current profile — the Watch Together hand-off checks the movie off for it */
   profileId: string;
-  /** this profile's 1–10 rating */
-  rating?: number;
-  onRate: (v: number | null) => void;
+  /** everyone's 1–10 scores + comments, and the controls for whoever is rating */
+  score: ScoreProps;
+  /** step to the neighbouring titles without closing */
+  onPrev?: () => void;
+  onNext?: () => void;
   onToggle: (entry: Entry, origin?: Element | null) => void;
   onClose: () => void;
 }
@@ -28,7 +30,7 @@ function searchUrl(entry: Entry) {
   };
 }
 
-export default function DetailModal({ entry, watched, profileId, rating, onRate, onToggle, onClose }: Props) {
+export default function DetailModal({ entry, watched, profileId, score: scoreProps, onPrev, onNext, onToggle, onClose }: Props) {
   const [info, setInfo] = useState<TitleInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -51,14 +53,20 @@ export default function DetailModal({ entry, watched, profileId, rating, onRate,
   }, [entry.id]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return onClose();
+      // arrows belong to the comment box while you're typing in it
+      if ((e.target as HTMLElement | null)?.closest("textarea, input")) return;
+      if (e.key === "ArrowLeft") onPrev?.();
+      if (e.key === "ArrowRight") onNext?.();
+    };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [onClose]);
+  }, [onClose, onPrev, onNext]);
 
   const links = searchUrl(entry);
   // movies only: a show party would "finish" after one episode. Doomsday is theaters-only for now.
@@ -94,6 +102,16 @@ export default function DetailModal({ entry, watched, profileId, rating, onRate,
           >
             ✕
           </button>
+          {onPrev && (
+            <button className="modal-nav prev" onClick={onPrev} aria-label="Previous title">
+              ‹
+            </button>
+          )}
+          {onNext && (
+            <button className="modal-nav next" onClick={onNext} aria-label="Next title">
+              ›
+            </button>
+          )}
         </div>
 
         <div className="flex gap-5 p-5">
@@ -169,11 +187,7 @@ export default function DetailModal({ entry, watched, profileId, rating, onRate,
           </div>
         </div>
 
-        <div className={`rate-row ${watched && !rating ? "nudge" : ""}`}>
-          <span className="rate-label">{rating ? "Your rating" : watched ? "How was it? Rate it" : "Rate it"}</span>
-          <StarRating value={rating} onChange={onRate} size={26} />
-          {rating ? <span className="rate-value">{rating / 2}★</span> : null}
-        </div>
+        <ScorePanel entry={entry} {...scoreProps} />
 
         <div className="modal-actions">
           <a className="btn-primary" href={links.disney} target="_blank" rel="noopener noreferrer">

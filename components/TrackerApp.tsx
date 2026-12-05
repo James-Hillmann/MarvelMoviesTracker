@@ -8,6 +8,7 @@ import { COUNTED_MOVIES, Entry, MOVIES, moviesInOrder, PHASE_BOSSES, PHASE_COLOR
 import { useArtwork } from "@/lib/useArtwork";
 import { useProgress } from "@/lib/useProgress";
 import { useRatings } from "@/lib/useRatings";
+import { useScores } from "@/lib/useScores";
 import AchievementToast from "./AchievementToast";
 import Chapter from "./Chapter";
 import DetailModal from "./DetailModal";
@@ -15,6 +16,7 @@ import Hero from "./Hero";
 import Premiere from "./Premiere";
 import ProfilePicker from "./ProfilePicker";
 import ProgressHeader from "./ProgressHeader";
+import Rankings from "./Rankings";
 import SagaBackground from "./SagaBackground";
 import WarRoom, { WarRoomTab } from "./WarRoom";
 
@@ -35,7 +37,9 @@ export default function TrackerApp() {
 
   const profile = profileById(profileId);
   const { watched, loaded, toggle } = useProgress(profile?.id ?? null);
-  const { ratings, loaded: ratingsLoaded, rate } = useRatings(profile?.id ?? null);
+  const { ratings, loaded: ratingsLoaded, refresh: refreshRatings } = useRatings(profile?.id ?? null);
+  const score = useScores(profile?.id ?? null);
+  const [rankings, setRankings] = useState(false);
   const [warRoom, setWarRoom] = useState<WarRoomTab | null>(null);
   const art = useArtwork();
   const [orderMode, setOrderModeState] = useState<"release" | "chrono">("release");
@@ -121,6 +125,15 @@ export default function TrackerApp() {
     { key: "disney", number: 2, kicker: "Bonus", title: "The Series", saga: "Disney+", color: "#3a8ad4", boss: undefined, entries: SHOWS.filter((e) => e.type === "show") },
   ];
 
+  // everything you can step through and rate; Doomsday itself joins once it's out
+  const rateable = useMemo(() => [...road, ...(showShows ? SHOWS : [])], [road, showShows]);
+  const step = (dir: 1 | -1) => {
+    if (!selected) return;
+    const i = rateable.findIndex((e) => e.id === selected.id);
+    if (i < 0) return;
+    setSelected(rateable[(i + dir + rateable.length) % rateable.length]);
+  };
+
   const watchedMovies = COUNTED_MOVIES.filter((e) => watched[e.id]).length;
   const watchedShows = SHOWS.filter((e) => watched[e.id]).length;
 
@@ -188,6 +201,7 @@ export default function TrackerApp() {
         onShowShowsChange={setShowShows}
         profile={profile}
         onOpenWarRoom={() => setWarRoom("intel")}
+        onOpenRankings={() => setRankings(true)}
         onSwitchProfile={() => {
           localStorage.removeItem(PROFILE_STORAGE_KEY);
           setProfileId("");
@@ -289,14 +303,37 @@ export default function TrackerApp() {
           entry={selected}
           watched={Boolean(watched[selected.id])}
           profileId={profile.id}
-          rating={ratings[selected.id]}
-          onRate={(v) => rate(selected.id, v)}
+          score={{
+            scores: score.scores,
+            takes: score.takes,
+            raters: score.raters,
+            rater: score.rater,
+            pickRater: score.pickRater,
+            // the War Room's stats and badges read the profile's averaged ratings
+            setScore: (id, v) => void score.setScore(id, v)?.then(refreshRatings),
+            setTake: score.setTake,
+          }}
+          onPrev={rateable.some((e) => e.id === selected.id) ? () => step(-1) : undefined}
+          onNext={rateable.some((e) => e.id === selected.id) ? () => step(1) : undefined}
           onToggle={handleToggle}
           onClose={() => setSelected(null)}
         />
       )}
 
-      {warRoom && !selected && (
+      {rankings && !selected && (
+        <Rankings
+          entries={rateable}
+          scores={score.scores}
+          takes={score.takes}
+          raters={score.raters}
+          rater={score.rater}
+          watched={watched}
+          onSelect={setSelected}
+          onClose={() => setRankings(false)}
+        />
+      )}
+
+      {warRoom && !selected && !rankings && (
         <WarRoom
           profile={profile}
           watched={watched}

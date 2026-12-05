@@ -54,7 +54,7 @@ export function useRatings(profile: string | null) {
     [profile],
   );
 
-  return { ratings, loaded, rate };
+  return { ratings, loaded, rate, refresh };
 }
 
 export interface CrewMember {
