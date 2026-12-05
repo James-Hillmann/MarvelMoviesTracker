@@ -47,6 +47,13 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
   const [order, setOrder] = useState<Order>("ranked");
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
+  // which way the last cut went, so the frame line rolls the right direction
+  const lastActive = useRef(0);
+  const prevActive = useRef(0);
+  if (prevActive.current !== active) {
+    lastActive.current = prevActive.current;
+    prevActive.current = active;
+  }
 
   // The ranked order is frozen when you open the reel or flip the switch, so
   // a frame doesn't fly off to a new position the moment you score it.
@@ -165,6 +172,11 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
           </button>
         </div>
       </header>
+
+      {/* replays on every cut: a projector flash and a frame line rolling through the gate */}
+      <div key={active} className={`reel-cut ${active > lastActive.current ? "down" : "up"}`} aria-hidden="true">
+        <i />
+      </div>
 
       <div className="reel-scroll" ref={scroller}>
         <div className="reel-strip">
@@ -316,12 +328,12 @@ function Frame({
                 const s = scores[r.id]?.[entry.id];
                 const t = takes[entry.id]?.[r.id];
                 return (
-                  <li key={r.id} className={s || t ? "" : "empty"} style={{ "--aura": r.color } as React.CSSProperties}>
+                  <li key={r.id} className={s || t ? "" : "empty"} style={{ "--aura": r.color, "--i": raters.indexOf(r) } as React.CSSProperties}>
                     <div className="reel-review-head">
                       <span className="reel-review-name">{r.label}</span>
                       <span className="reel-pips" aria-hidden="true">
                         {Array.from({ length: 10 }, (_, k) => (
-                          <i key={k} className={s && k < s ? "on" : ""} />
+                          <i key={k} className={s && k < s ? "on" : ""} style={{ "--k": k } as React.CSSProperties} />
                         ))}
                       </span>
                       <span className="reel-review-n">{s ?? "–"}</span>

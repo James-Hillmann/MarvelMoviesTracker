@@ -3688,3 +3688,54 @@ body {
   .reel, .reel-frame.live .reel-score-n { animation: none; }
   .reel-rank, .reel-poster, .reel-card, .reel-bg { transition: none; }
 }
+
+/* ---------- the cut between frames ---------- */
+/* frames waiting above or below the gate sit back, dim and slightly tilted;
+   the live one pushes in */
+.reel-gate { transform: scale(0.9) rotate(-1.2deg); opacity: 0.45; transition: transform 0.7s var(--ease-spring), opacity 0.45s ease; will-change: transform; }
+.reel-frame:nth-child(even) .reel-gate { transform: scale(0.9) rotate(1.2deg); }
+.reel-frame.live .reel-gate { transform: none; opacity: 1; animation: reel-jitter 0.42s steps(1) both; }
+/* the film catching in the gate for a few frames */
+@keyframes reel-jitter {
+  0% { translate: 0 -10px; }
+  18% { translate: 0 7px; }
+  36% { translate: 0 -4px; }
+  54% { translate: 0 3px; }
+  72% { translate: 0 -1px; }
+  100% { translate: 0 0; }
+}
+.reel-cut { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; background: #fff; opacity: 0; animation: reel-flash 0.5s ease-out both; }
+@keyframes reel-flash {
+  0% { opacity: 0.28; }
+  12% { opacity: 0.05; }
+  22% { opacity: 0.16; }
+  100% { opacity: 0; }
+}
+/* a thick black frame line rolling through, like a projector losing its loop */
+.reel-cut i { position: absolute; left: 0; right: 0; height: 22vh; background: #000; animation: reel-roll 0.42s cubic-bezier(0.3, 0, 0.2, 1) both; }
+.reel-cut.down i { --from: 100vh; --to: -30vh; }
+.reel-cut.up i { --from: -30vh; --to: 100vh; }
+@keyframes reel-roll {
+  from { transform: translateY(var(--from)); }
+  to { transform: translateY(var(--to)); }
+}
+/* title and reviews land one after another once the frame is in */
+.reel-titleblock { opacity: 0; transform: translateY(24px); transition: opacity 0.45s ease 0.18s, transform 0.6s var(--ease-out) 0.18s; }
+.reel-frame.live .reel-titleblock { opacity: 1; transform: none; }
+.reel-reviews li { opacity: 0; transform: translateX(28px); transition: opacity 0.35s ease, transform 0.5s var(--ease-out); }
+.reel-reviews li.empty { opacity: 0; }
+.reel-frame.live .reel-reviews li { opacity: 1; transform: none; transition-delay: calc(0.42s + var(--i, 0) * 0.12s); }
+.reel-frame.live .reel-reviews li.empty { opacity: 0.5; }
+.reel-pips i { transform: scaleY(0.3); transition: transform 0.25s var(--ease-spring), background 0.2s ease; }
+.reel-frame.live .reel-pips i { transform: none; transition-delay: calc(0.55s + var(--i, 0) * 0.12s + var(--k, 0) * 0.035s); }
+.reel-pips i:not(.on) { transition-delay: 0s !important; }
+.reel-mine, .reel-pick { opacity: 0; transition: opacity 0.4s ease; }
+.reel-frame.live .reel-mine, .reel-frame.live .reel-pick { opacity: 1; transition-delay: 0.7s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-cut { display: none; }
+  .reel-gate, .reel-frame:nth-child(even) .reel-gate { transform: none; opacity: 1; transition: none; }
+  .reel-frame.live .reel-gate { animation: none; }
+  .reel-titleblock, .reel-reviews li, .reel-pips i, .reel-mine, .reel-pick { opacity: 1; transform: none; transition: none; }
+  .reel-reviews li.empty { opacity: 0.5; }
+}
