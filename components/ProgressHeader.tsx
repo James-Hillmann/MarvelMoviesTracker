@@ -16,6 +16,7 @@ interface Props {
   onShowShowsChange: (show: boolean) => void;
   profile: Profile;
   onOpenWarRoom: () => void;
+  onOpenRankings: () => void;
   onSwitchProfile: () => void;
 }
 
@@ -30,6 +31,7 @@ export default function ProgressHeader({
   onShowShowsChange,
   profile,
   onOpenWarRoom,
+  onOpenRankings,
   onSwitchProfile,
 }: Props) {
   const cd = useCountdown(DOOMSDAY_DATE);
@@ -87,6 +89,11 @@ export default function ProgressHeader({
             ) : null}
           </div>
 
+          <button className="warroom-btn" onClick={onOpenRankings} aria-label="Open the rankings: everyone's scores and comments">
+            <span aria-hidden="true">★</span>
+            <span className="hidden sm:inline">Rankings</span>
+          </button>
+
           <button className="warroom-btn" onClick={onOpenWarRoom} aria-label="Open the War Room: stats, movie nights, crew and badges">
             <span aria-hidden="true">◈</span>
             <span className="hidden sm:inline">War Room</span>
@@ -143,6 +150,11 @@ export default function ProgressHeader({
                 </button>
 
                 <div className="settings-divider" />
+
+                <button className="settings-row" onClick={onOpenRankings}>
+                  <span>Rankings · scores &amp; comments</span>
+                  <span aria-hidden="true">★</span>
+                </button>
 
                 <button className="settings-row" onClick={onOpenWarRoom}>
                   <span>War Room · stats &amp; badges</span>

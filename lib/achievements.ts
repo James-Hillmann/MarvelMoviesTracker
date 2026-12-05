@@ -81,8 +81,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     progress: (w) => [MOVIES.some((m) => w[m.id] && new Date(w[m.id]).getHours() < 4) ? 1 : 0, 1],
   },
   { id: "critic", name: "Film Critic", desc: "Rate 10 titles", icon: "⭐", color: "#ffd82a", progress: (_w, r) => [Math.min(10, Object.keys(r).length), 10] },
-  { id: "perfect", name: "Perfection", desc: "Give something a perfect 5 stars", icon: "🌟", color: "#ffd82a", progress: (_w, r) => [Object.values(r).some((v) => v >= 10) ? 1 : 0, 1] },
-  { id: "harsh", name: "Snap It Away", desc: "Rate something 1½ stars or worse", icon: "🫰", color: "#a8a8a8", progress: (_w, r) => [Object.values(r).some((v) => v <= 3) ? 1 : 0, 1] },
+  { id: "perfect", name: "Perfection", desc: "Give something a perfect 10", icon: "🌟", color: "#ffd82a", progress: (_w, r) => [Object.values(r).some((v) => v >= 10) ? 1 : 0, 1] },
+  { id: "harsh", name: "Snap It Away", desc: "Rate something 3 or lower", icon: "🫰", color: "#a8a8a8", progress: (_w, r) => [Object.values(r).some((v) => v <= 3) ? 1 : 0, 1] },
   { id: "defenders", name: "The Defenders", desc: "All six Netflix shows", icon: "😈", color: "#c01218", progress: countOf(SHOWS.filter((s) => s.type === "netflix").map((s) => s.id)) },
   { id: "side-quest", name: "Side Quester", desc: "Watch 5 TV shows", icon: "📺", color: "#b478e8", progress: (w) => [Math.min(5, SHOWS.filter((s) => w[s.id]).length), 5] },
 ];

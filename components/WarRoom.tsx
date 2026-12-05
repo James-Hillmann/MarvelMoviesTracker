@@ -9,7 +9,6 @@ import { computeStats, formatDate, RatingMap, WatchedMap } from "@/lib/stats";
 import { displayTitle, DOOMSDAY_DATE, Entry, entryById, PHASE_BOSSES, TIMELINE } from "@/lib/timeline";
 import { CrewMember, useCrew } from "@/lib/useRatings";
 import PaceChart from "./PaceChart";
-import StarRating from "./StarRating";
 
 export type WarRoomTab = "intel" | "planner" | "crew" | "badges";
 
@@ -212,17 +211,17 @@ function Intel({
                     <span className="wr-rank">{i + 1}</span>
                     <span className="wr-dot" style={{ background: entry.wm.aura }} />
                     <span className="wr-name">{fullTitle(entry)}</span>
-                    <StarRating value={r} size={13} />
+                    <span className="wr-score">{r}/10</span>
                   </button>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="wr-empty">Open any title and tap the stars to rate it. Your favourites land here.</p>
+            <p className="wr-empty">Open any title and give it a score out of 10. Your favourites land here.</p>
           )}
           {stats.avgRating !== null && (
             <p className="wr-note">
-              Average rating {(stats.avgRating / 2).toFixed(1)}★ across {stats.ratedCount} title{stats.ratedCount === 1 ? "" : "s"}.
+              Average score {stats.avgRating.toFixed(1)}/10 across {stats.ratedCount} title{stats.ratedCount === 1 ? "" : "s"}.
             </p>
           )}
         </section>
@@ -460,7 +459,7 @@ function Crew({ crew, me, now, onSelect }: { crew: CrewMember[] | null; me: stri
                     <span className="wr-rank">{i + 1}</span>
                     <span className="wr-dot" style={{ background: x.e.wm.aura }} />
                     <span className="wr-name">{fullTitle(x.e)}</span>
-                    <span className="wr-score">{(avg(x) / 2).toFixed(1)}★</span>
+                    <span className="wr-score">{avg(x).toFixed(1)}</span>
                   </button>
                 </li>
               ))}
@@ -481,7 +480,7 @@ function Crew({ crew, me, now, onSelect }: { crew: CrewMember[] | null; me: stri
                       {x.scores.map((s) => (
                         <span key={s.profile.id} title={s.profile.label}>
                           <i style={{ background: s.profile.color }} />
-                          {s.r / 2}★
+                          {s.r}
                         </span>
                       ))}
                     </span>
