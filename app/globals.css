@@ -3675,7 +3675,8 @@ body {
   .reel-score-n { font-size: 3.2rem; }
   .reel-verdict { font-size: 1.1rem; }
   .reel-dial button { height: 38px; font-size: 0.9rem; }
-  .reel-map, .reel-keys, .reel-edge span:nth-child(2) { display: none; }
+  .reel-map, .reel-keys, .reel-edge.top span:first-child, .reel-edge.bottom span:first-child { display: none; }
+  .reel-edge { letter-spacing: 0.16em; font-size: 0.62rem; padding: 3px 6px; }
   .reel-shade { background: linear-gradient(0deg, rgba(5, 5, 6, 0.97) 0%, rgba(5, 5, 6, 0.6) 60%, rgba(5, 5, 6, 0.35) 100%); }
 }
 
@@ -3709,3 +3710,9 @@ body {
   .reel, .reel .reel-frame.live .reel-score-n { animation-duration: 0.45s !important; }
 }
 .reel-card { touch-action: pan-y; }
+
+/* the printed film edge carries real info: chapter and villain, the watch log,
+   and the crew's score against the public one */
+.reel-edge span { overflow: hidden; text-overflow: ellipsis; }
+.reel-edge .ok { color: #7dffab; }
+.reel-edge .hot { font-weight: 400; color: #ff8a6b; }
