@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { average, formatScore, MAX_TAKE_LENGTH, Rater, ScoreBoard, scoreColor, scoresFor, TakeBoard } from "@/lib/raters";
+import { toggleHalf, average, formatScore, MAX_TAKE_LENGTH, Rater, ScoreBoard, scoreColor, scoresFor, TakeBoard } from "@/lib/raters";
 import { WatchedMap } from "@/lib/stats";
 import { RUNTIMES } from "@/lib/runtimes";
 import { displayTitle, Entry, PHASE_BOSSES, PHASE_LABELS } from "@/lib/timeline";
@@ -141,6 +141,12 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
         const frame = frames[active];
         if (frame) setScore(frame.id, e.key === "0" ? 10 : Number(e.key));
       }
+      // "." adds or removes the half point
+      if (rater && e.key === ".") {
+        const frame = frames[active];
+        const cur = frame ? scores[rater.id]?.[frame.id] : undefined;
+        if (frame && cur && cur < 10) setScore(frame.id, toggleHalf(cur));
+      }
     };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -148,7 +154,7 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [onClose, goTo, active, frames, rater, setScore]);
+  }, [onClose, goTo, active, frames, rater, scores, setScore]);
 
   count.current = frames.length;
 
@@ -283,7 +289,7 @@ export default function RankingReel({ entries, art, scores, takes, raters, rater
 
       <footer className="reel-foot">
         <span>{rater ? `${rater.label} · ${myCount}/${entries.length} rated` : "Pick who's rating"}</span>
-        <span className="reel-keys">↑ ↓ move · 1–9, 0 = score · esc close</span>
+        <span className="reel-keys">↑ ↓ move · 1–9, 0 = score · . = ½ · esc close</span>
       </footer>
     </div>
   );
@@ -399,7 +405,7 @@ function Frame({
                       <span className="reel-review-name">{r.label}</span>
                       <span className="reel-pips" aria-hidden="true">
                         {Array.from({ length: 10 }, (_, k) => (
-                          <i key={k} className={s && k < s ? "on" : ""} style={{ "--k": k } as React.CSSProperties} />
+                          <i key={k} className={s && k < s ? (k + 1 > s ? "on half" : "on") : ""} style={{ "--k": k } as React.CSSProperties} />
                         ))}
                       </span>
                       <span className="reel-review-n">{s ?? "–"}</span>
@@ -418,16 +424,28 @@ function Frame({
                     <button
                       key={n}
                       role="radio"
-                      aria-checked={mine === n}
+                      aria-checked={mine !== undefined && Math.floor(mine) === n}
                       aria-label={`${n} out of 10`}
                       tabIndex={live ? 0 : -1}
-                      className={`${mine === n ? "picked" : ""} ${n <= (hover ?? mine ?? 0) ? "lit" : ""}`}
+                      className={`${mine !== undefined && Math.floor(mine) === n ? "picked" : ""} ${n <= (hover ?? mine ?? 0) ? "lit" : ""}`}
                       onMouseEnter={() => setHover(n)}
-                      onClick={() => setScore(entry.id, mine === n ? null : n)}
+                      onClick={() => setScore(entry.id, mine !== undefined && Math.floor(mine) === n ? null : n)}
                     >
                       {n}
                     </button>
                   ))}
+                <button
+                  type="button"
+                  className={`half ${mine && mine % 1 ? "picked" : ""}`}
+                  aria-pressed={Boolean(mine && mine % 1)}
+                  aria-label="Add half a point"
+                  title="Add half a point"
+                  disabled={!mine || mine >= 10}
+                  tabIndex={live ? 0 : -1}
+                  onClick={() => mine && setScore(entry.id, toggleHalf(mine))}
+                >
+                  +½
+                </button>
                 </div>
                 <form
                   className="reel-take"

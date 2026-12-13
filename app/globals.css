@@ -3716,3 +3716,14 @@ body {
 .reel-edge span { overflow: hidden; text-overflow: ellipsis; }
 .reel-edge .ok { color: #7dffab; }
 .reel-edge .hot { font-weight: 400; color: #ff8a6b; }
+
+/* half points: a +½ button rides at the end of every 1–10 strip */
+.score-row, .reel-dial { grid-template-columns: repeat(10, minmax(0, 1fr)) minmax(0, 1.25fr); }
+.score-row button.half, .reel-dial button.half { font-size: 0.85rem; border-style: dashed; }
+.score-row button.half:disabled, .reel-dial button.half:disabled { opacity: 0.3; cursor: default; }
+.score-row button.half.picked, .reel-dial button.half.picked { border-style: solid; }
+.reel-pips i.half { background: linear-gradient(90deg, var(--aura) 50%, rgba(255, 255, 255, 0.1) 50%); }
+@media (max-width: 640px) {
+  .score-panel .score-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .qr-strip { grid-template-columns: repeat(10, minmax(0, 1fr)) minmax(0, 1.25fr); }
+}
