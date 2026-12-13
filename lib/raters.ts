@@ -21,7 +21,7 @@ export interface Take {
   text: string;
   ts: number;
 }
-/** rater id -> title id -> 1..10 */
+/** rater id -> title id -> 1..10 in half points */
 export type ScoreBoard = Record<string, Record<string, number>>;
 /** title id -> rater id -> comment */
 export type TakeBoard = Record<string, Record<string, Take>>;
@@ -50,4 +50,14 @@ export function scoreColor(score: number): string {
 
 export function formatScore(score: number): string {
   return Number.isInteger(score) ? String(score) : score.toFixed(1);
+}
+
+/** scores run 1–10 in half points */
+export function isValidScore(v: unknown): v is number {
+  return typeof v === "number" && v >= 1 && v <= 10 && Number.isInteger(v * 2);
+}
+
+/** 7 -> 7.5 -> 7; a ten has no half above it */
+export function toggleHalf(score: number): number {
+  return score % 1 ? Math.floor(score) : Math.min(10, score + 0.5);
 }

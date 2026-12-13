@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getScoreBoard, getTakeBoard, setScore, setTake } from "@/lib/progressStore";
-import { MAX_TAKE_LENGTH, raterById } from "@/lib/raters";
+import { isValidScore, MAX_TAKE_LENGTH, raterById } from "@/lib/raters";
 import { entryById } from "@/lib/timeline";
 
 async function board() {
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     | null;
   const rater = raterById(body?.rater);
   const { score, take } = body ?? {};
-  const validScore = score === undefined || score === null || (Number.isInteger(score) && score >= 1 && score <= 10);
+  const validScore = score === undefined || score === null || isValidScore(score);
   const validTake = take === undefined || take === null || typeof take === "string";
   if (!rater || !body?.id || !entryById(body.id) || !validScore || !validTake || (score === undefined && take === undefined)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { average, formatScore, MAX_TAKE_LENGTH, Rater, ScoreBoard, scoreColor, scoresFor, TakeBoard } from "@/lib/raters";
+import { toggleHalf, average, formatScore, MAX_TAKE_LENGTH, Rater, ScoreBoard, scoreColor, scoresFor, TakeBoard } from "@/lib/raters";
 import { Entry } from "@/lib/timeline";
 
 export interface ScoreProps {
@@ -80,15 +80,26 @@ export default function ScorePanel({ entry, scores, takes, raters, rater, pickRa
                 <button
                   key={n}
                   role="radio"
-                  aria-checked={mine === n}
+                  aria-checked={mine !== undefined && Math.floor(mine) === n}
                   aria-label={`${n} out of 10`}
-                  className={`${mine === n ? "picked" : ""} ${n <= (hover ?? mine ?? 0) ? "lit" : ""}`}
+                  className={`${mine !== undefined && Math.floor(mine) === n ? "picked" : ""} ${n <= (hover ?? mine ?? 0) ? "lit" : ""}`}
                   onMouseEnter={() => setHover(n)}
-                  onClick={() => setScore(entry.id, mine === n ? null : n)}
+                  onClick={() => setScore(entry.id, mine !== undefined && Math.floor(mine) === n ? null : n)}
                 >
                   {n}
                 </button>
               ))}
+                <button
+                  type="button"
+                  className={`half ${mine && mine % 1 ? "picked" : ""}`}
+                  aria-pressed={Boolean(mine && mine % 1)}
+                  aria-label="Add half a point"
+                  title="Add half a point"
+                  disabled={!mine || mine >= 10}
+                  onClick={() => mine && setScore(entry.id, toggleHalf(mine))}
+                >
+                  +½
+                </button>
             </div>
 
             <form

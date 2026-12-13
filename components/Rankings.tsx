@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { average, formatScore, Rater, ScoreBoard, scoreColor, scoresFor, TakeBoard } from "@/lib/raters";
+import { toggleHalf, average, formatScore, Rater, ScoreBoard, scoreColor, scoresFor, TakeBoard } from "@/lib/raters";
 import { WatchedMap } from "@/lib/stats";
 import { displayTitle, Entry } from "@/lib/timeline";
 
@@ -152,14 +152,25 @@ export default function Rankings({ entries, scores, takes, raters, rater, watche
                           <button
                             key={n}
                             role="radio"
-                            aria-checked={mine === n}
+                            aria-checked={mine !== undefined && Math.floor(mine) === n}
                             aria-label={`${n} out of 10`}
-                            className={`${mine === n ? "picked" : ""} ${n <= (mine ?? 0) ? "lit" : ""}`}
-                            onClick={() => setScore(e.id, mine === n ? null : n)}
+                            className={`${mine !== undefined && Math.floor(mine) === n ? "picked" : ""} ${n <= (mine ?? 0) ? "lit" : ""}`}
+                            onClick={() => setScore(e.id, mine !== undefined && Math.floor(mine) === n ? null : n)}
                           >
                             {n}
                           </button>
                         ))}
+                <button
+                  type="button"
+                  className={`half ${mine && mine % 1 ? "picked" : ""}`}
+                  aria-pressed={Boolean(mine && mine % 1)}
+                  aria-label="Add half a point"
+                  title="Add half a point"
+                  disabled={!mine || mine >= 10}
+                  onClick={() => mine && setScore(e.id, toggleHalf(mine))}
+                >
+                  +½
+                </button>
                       </div>
                     </li>
                   );
